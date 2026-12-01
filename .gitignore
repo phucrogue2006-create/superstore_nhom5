@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Local data & backups (auto-generated from sql/02_seed_data.sql when the app starts)
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+
+# Build bundle
+superstore_cloud_bundle.zip
