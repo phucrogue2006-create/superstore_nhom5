@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Sao lưu, Phục hồi &amp; Đám mây{% endblock %}
+{% block page_title %}Sao lưu, Phục hồi &amp; Trạng thái Đám mây (Bonus Mục 3.5){% endblock %}
+
+{% block content %}
+<div class="grid-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Hệ quản trị đang chạy</div>
+    <div class="kpi-value">{{ sync_info.backend }}</div>
+    <div class="kpi-sub">Chế độ WAL đa thiết bị trên Cloud</div>
+  </div>
+  <div class="kpi-card kpi-indigo">
+    <div class="kpi-label">Đơn hàng / Chi tiết</div>
+    <div class="kpi-value">{{ sync_info.orders }} / {{ sync_info.order_details }}</div>
+    <div class="kpi-sub">Đơn mới nhất: <strong>{{ sync_info.latest_order }}</strong></div>
+  </div>
+  <div class="kpi-card kpi-emerald">
+    <div class="kpi-label">Sản phẩm / Khách hàng</div>
+    <div class="kpi-value">{{ sync_info.products }} / {{ sync_info.customers }}</div>
+    <div class="kpi-sub">Dung lượng DB: <strong>{{ sync_info.db_size_kb }} KB</strong></div>
+  </div>
+  <div class="kpi-card kpi-amber">
+    <div class="kpi-label">Số bản Backup lưu trữ</div>
+    <div class="kpi-value">{{ backups | length }}</div>
+    <div class="kpi-sub">Giờ máy chủ: {{ sync_info.server_time }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Quản lý bản sao lưu nóng (Hot Backup &amp; Restore)</h2>
+        <div class="card-subtitle">Tạo bản chụp CSDL trên Cloud, tải file <code>.db</code> về máy cá nhân hoặc phục hồi tức thì</div>
+      </div>
+      <form method="post" action="/backup/create">
+        <button type="submit" class="btn btn-primary btn-sm">+ Tạo bản sao lưu ngay</button>
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Tên file backup</th>
+            <th class="num">Dung lượng</th>
+            <th>Thời gian tạo</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in backups %}
+          <tr>
+            <td><strong>{{ b.name }}</strong></td>
+            <td class="num">{{ b.size_kb }} KB</td>
+            <td>{{ b.modified }}</td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <a href="/backup/download?filename={{ b.name | urlencode }}" class="btn btn-excel btn-sm">Tải về máy</a>
+                <form method="post" action="/backup/verify" style="display:inline;">
+                  <input type="hidden" name="filename" value="{{ b.name }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Kiểm tra</button>
+                </form>
+                <form method="post" action="/backup/restore" style="display:inline;" onsubmit="return confirm('Phục hồi CSDL từ bản sao lưu {{ b.name }}?');">
+                  <input type="hidden" name="filename" value="{{ b.name }}">
+                  <button type="submit" class="btn btn-warning btn-sm">Phục hồi</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align:center; color:var(--muted); padding:20px;">Chưa có bản sao lưu nào. Hãy nhấn <strong>"+ Tạo bản sao lưu ngay"</strong>.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Kịch bản T-SQL Backup &amp; Restore (<code>05_backup_restore.sql</code>)</h2>
+        <div class="card-subtitle">Tự động lấy <code>InstanceDefaultBackupPath</code> — tương thích Windows &amp; Docker/Linux</div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="copyText('backup-sql-code', this)">Sao chép SQL</button>
+    </div>
+    <pre id="backup-sql-code" class="sql-box" style="max-height:420px; overflow-y:auto;">{{ backup_sql }}</pre>
+  </div>
+</div>
+{% endblock %}

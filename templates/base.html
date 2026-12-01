@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Superstore Nhóm 5{% endblock %} | Cloud ERP Bán hàng (3NF)</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="sidebar-backdrop" onclick="toggleSidebar(true)"></div>
+  <div class="app-shell">
+    <aside class="sidebar no-print">
+      <div class="brand">
+        <div class="brand-badge">Cloud Sync v2.0</div>
+        <div class="brand-title">Superstore Nhóm 5</div>
+        <div class="brand-sub">Quản lý Bán hàng Chuẩn 3NF</div>
+      </div>
+
+      <div class="nav-section">Tổng quan</div>
+      <a class="nav-link {% if current_path == '/' %}active{% endif %}" href="/">Dashboard KPI</a>
+
+      <div class="nav-section">Nghiệp vụ &amp; Nhập liệu (3.2)</div>
+      <a class="nav-link {% if current_path == '/orders/new' %}active{% endif %}" href="/orders/new">+ Đặt hàng (Master–Detail)</a>
+      <a class="nav-link {% if current_path.startswith('/orders') and current_path != '/orders/new' %}active{% endif %}" href="/orders">
+        {% if user.role == 'Customer' %}Đơn hàng của tôi{% else %}Quản lý Đơn hàng{% endif %}
+      </a>
+      <a class="nav-link {% if current_path.startswith('/products') %}active{% endif %}" href="/products">Sản phẩm &amp; Tồn kho</a>
+
+      {% if user.role in ['Admin', 'Staff'] %}
+      <a class="nav-link {% if current_path.startswith('/customers') %}active{% endif %}" href="/customers">Khách hàng (CRM)</a>
+      <a class="nav-link {% if current_path.startswith('/suppliers') %}active{% endif %}" href="/suppliers">Nhà cung cấp</a>
+
+      <div class="nav-section">Truy vấn, Báo cáo &amp; Xuất file</div>
+      <a class="nav-link {% if current_path.startswith('/queries') %}active{% endif %}" href="/queries">12 Truy vấn SQL (3.3)</a>
+      <a class="nav-link {% if current_path.startswith('/reports') %}active{% endif %}" href="/reports">Báo cáo, Biểu đồ &amp; Excel</a>
+      <a class="nav-link {% if current_path.startswith('/tests') %}active{% endif %}" href="/tests">Kiểm thử Tự động (06_SQL)</a>
+      {% endif %}
+
+      {% if user.role == 'Admin' %}
+      <div class="nav-section">Quản trị &amp; Đám mây (Bonus)</div>
+      <a class="nav-link {% if current_path.startswith('/backup') %}active{% endif %}" href="/backup">Sao lưu, Phục hồi &amp; Cloud</a>
+      {% endif %}
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div>
+            <div style="font-weight:700; color:#fff;">{{ user.display_name }}</div>
+            <div style="color:#94a3b8; font-size:11px;">{{ user.username }}</div>
+          </div>
+          <span class="role-pill">{{ user.role }}</span>
+        </div>
+        <form action="/logout" method="post" style="margin-top:10px;">
+          <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Đăng xuất</button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <button type="button" class="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+          <h1>{% block page_title %}Superstore Nhóm 5{% endblock %}</h1>
+        </div>
+        <div class="topbar-meta">
+          <span class="sync-pill">
+            <span class="sync-dot"></span>
+            <span id="cloud-sync-text">Đồng bộ Cloud Live</span>
+          </span>
+          <span class="db-pill">DB: {{ db_backend }}</span>
+          <a href="/orders/new" class="btn btn-primary btn-sm">+ Tạo đơn mới</a>
+        </div>
+      </header>
+
+      <main class="content">
+        {% if flash %}
+          <div class="alert alert-{{ flash.kind }} no-print">{{ flash.text }}</div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Nhà cung cấp{% endblock %}
+{% block page_title %}Quản lý Nhà cung cấp (CRUD bảng Suppliers){% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">{% if edit_item %}Sửa nhà cung cấp #{{ edit_item.SupplierID }}{% else %}+ Thêm nhà cung cấp mới{% endif %}</h2>
+      <div class="card-subtitle">Kiểm tra tên, Email (UNIQUE) và số điện thoại hợp lệ</div>
+    </div>
+    {% if edit_item %}<a href="/suppliers" class="btn btn-secondary btn-sm">Hủy sửa</a>{% endif %}
+  </div>
+  <form action="{% if edit_item %}/suppliers/{{ edit_item.SupplierID }}/update{% else %}/suppliers/create{% endif %}" method="post" class="form-grid" data-validate="true">
+    <div class="form-group">
+      <label>Tên nhà cung cấp *</label>
+      <input name="supplier_name" class="form-control" required value="{{ edit_item.SupplierName if edit_item else '' }}" placeholder="Công ty TNHH Thiết bị Văn phòng">
+    </div>
+    <div class="form-group">
+      <label>Email (UNIQUE) *</label>
+      <input type="email" name="email" class="form-control" required value="{{ edit_item.Email if edit_item else '' }}" placeholder="sales@supplier.example.com">
+    </div>
+    <div class="form-group">
+      <label>Số điện thoại</label>
+      <input name="phone" class="form-control" value="{{ edit_item.Phone if edit_item and edit_item.Phone else '' }}" placeholder="312-555-0199">
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary">{% if edit_item %}Lưu cập nhật{% else %}Thêm nhà cung cấp{% endif %}</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Danh sách Nhà cung cấp ({{ suppliers | length }} đơn vị)</h2>
+      <div class="card-subtitle">Xuất dữ liệu nhà cung cấp ra CSV / Excel (.xlsx)</div>
+    </div>
+    <div class="export-bar">
+      <a href="/suppliers?export=csv" class="btn btn-csv btn-sm">Xuất CSV</a>
+      <a href="/suppliers?export=xlsx" class="btn btn-excel btn-sm">Xuất Excel (.xlsx)</a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="exportTableExcel('suppliers-table', 'NhaCungCap_HTML', 'Danh sách Nhà cung cấp')">Bảng HTML → Excel</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="suppliers-table" class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tên nhà cung cấp</th>
+          <th>Email</th>
+          <th>Điện thoại</th>
+          <th class="num">Số sản phẩm</th>
+          <th class="num">Tổng tồn kho</th>
+          <th class="no-export">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in suppliers %}
+        <tr>
+          <td>{{ s.SupplierID }}</td>
+          <td><strong>{{ s.SupplierName }}</strong></td>
+          <td>{{ s.Email }}</td>
+          <td>{{ s.Phone or '-' }}</td>
+          <td class="num">{{ s.SoSanPham }}</td>
+          <td class="num"><strong>{{ s.TongTonKho }}</strong></td>
+          <td class="no-export" style="white-space:nowrap;">
+            <a class="btn btn-secondary btn-sm" href="/suppliers?edit={{ s.SupplierID }}">Sửa</a>
+            <form action="/suppliers/{{ s.SupplierID }}/delete" method="post" style="display:inline;" onsubmit="return confirm('Xóa nhà cung cấp này?');">
+              <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

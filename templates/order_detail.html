@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Đơn hàng {{ master.OrderID }}{% endblock %}
+{% block page_title %}Chi tiết Đơn hàng {{ master.OrderID }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Thông tin Đơn hàng (Master) — <span class="badge badge-{{ master.Status }}">{{ master.Status }}</span></h2>
+      <div class="card-subtitle">Ngày đặt: <strong>{{ master.OrderDate }}</strong> | Ngày giao: <strong>{{ master.ShipDate or 'Chưa giao' }}</strong> | Vận chuyển: <strong>{{ master.ShipModeName }}</strong></div>
+    </div>
+    <div class="export-bar">
+      <a href="/orders/{{ master.OrderID }}/export?fmt=csv" class="btn btn-csv btn-sm">Xuất CSV HĐ</a>
+      <a href="/orders/{{ master.OrderID }}/export?fmt=xlsx" class="btn btn-excel btn-sm">Xuất Excel HĐ (.xlsx)</a>
+      <a href="/orders/{{ master.OrderID }}/invoice" class="btn btn-primary btn-sm">Xem / In Hóa đơn</a>
+      <a href="/orders" class="btn btn-secondary btn-sm">Quay lại</a>
+    </div>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:0;">
+    <div>
+      <div style="font-size:12px; color:var(--muted);">Khách hàng</div>
+      <div><strong>{{ master.CustomerName }}</strong> (<code>{{ master.CustomerID }}</code>)</div>
+      <div style="font-size:12.5px;">{{ master.Email }} | {{ master.Phone or '-' }}</div>
+    </div>
+    <div>
+      <div style="font-size:12px; color:var(--muted);">Địa chỉ nhận hàng (Chuỗi 3NF)</div>
+      <div><strong>{{ master.CityName }}, {{ master.StateName }}</strong></div>
+      <div style="font-size:12.5px;">PostalCode: {{ master.PostalCode }} — Region: {{ master.RegionName }}</div>
+    </div>
+    <div>
+      <div style="font-size:12px; color:var(--muted);">Tổng giá trị đơn (<code>fn_TinhTongTienDonHang</code>)</div>
+      <div style="font-size:24px; font-weight:800; color:var(--primary);">{{ master.TongTien | money }}</div>
+      <div style="font-size:12px; color:var(--muted);">{{ master.SoDong }} dòng sản phẩm</div>
+    </div>
+  </div>
+
+  {% if user.role in ['Admin', 'Staff'] %}
+  <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    {% if master.Status in ['Pending', 'Shipped'] %}
+    <form action="/orders/{{ master.OrderID }}/status" method="post" data-order-date="{{ master.OrderDate }}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <label style="font-weight:600; font-size:12.5px;">Chuyển trạng thái (<code>sp_CapNhatTrangThaiDon</code>):</label>
+      <select name="status" class="form-control" style="width:auto;">
+        {% if master.Status == 'Pending' %}
+          <option value="Shipped">Shipped (Đang giao — ghi ngày giao)</option>
+          <option value="Cancelled">Cancelled (Hủy đơn — Trigger hoàn tồn kho)</option>
+        {% elif master.Status == 'Shipped' %}
+          <option value="Delivered">Delivered (Đã giao thành công)</option>
+          <option value="Cancelled">Cancelled (Hủy đơn — Trigger hoàn tồn kho)</option>
+        {% endif %}
+      </select>
+      <input type="date" name="ship_date" min="{{ master.OrderDate }}" class="form-control" style="width:auto;" title="Ngày giao hàng (>= {{ master.OrderDate }})">
+      <button type="submit" class="btn btn-warning btn-sm">Cập nhật trạng thái</button>
+    </form>
+    {% else %}
+      <div style="font-size:12.5px; color:var(--muted);">Đơn đang ở trạng thái cuối (<strong>{{ master.Status }}</strong>), hệ thống khóa chuyển đổi theo quy tắc Trigger 4.</div>
+    {% endif %}
+
+    {% if master.Status == 'Pending' %}
+    <form action="/orders/{{ master.OrderID }}/delete" method="post" onsubmit="return confirm('Xóa đơn Pending {{ master.OrderID }} và hoàn tồn kho?');">
+      <button type="submit" class="btn btn-danger btn-sm">Xóa đơn Pending (sp_XoaDonHang)</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Chi tiết sản phẩm (Detail — bảng <code>OrderDetails</code>)</h2>
+      {% if master.Status != 'Pending' %}
+        <div class="card-subtitle">Chỉ đơn <strong>Pending</strong> mới được thêm/sửa/xóa dòng chi tiết (Trigger 1, 2, 3 bảo vệ lịch sử).</div>
+      {% endif %}
+    </div>
+    <div class="export-bar">
+      <button type="button" class="btn btn-csv btn-sm" onclick="exportTableCSV('order-detail-table', 'ChiTiet_{{ master.OrderID }}')">Bảng HTML → CSV</button>
+      <button type="button" class="btn btn-excel btn-sm" onclick="exportTableExcel('order-detail-table', 'ChiTiet_{{ master.OrderID }}', 'Chi tiết đơn {{ master.OrderID }}')">Bảng HTML → Excel</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="order-detail-table" class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Mã SP</th>
+          <th>Tên sản phẩm</th>
+          <th class="num">Đơn giá</th>
+          <th class="num">Số lượng</th>
+          <th class="num">Giảm giá</th>
+          <th class="num">Thành tiền</th>
+          {% if user.role in ['Admin', 'Staff'] and master.Status == 'Pending' %}
+          <th class="no-export">Thao tác</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in details %}
+        <tr>
+          <td>{{ d.STT }}</td>
+          <td><code>{{ d.ProductID }}</code></td>
+          <td>{{ d.ProductName }} <span style="font-size:11px; color:var(--muted);">(Tồn hiện tại: {{ d.UnitsInStock }})</span></td>
+          <td class="num">{{ d.UnitPrice | money }}</td>
+          {% if user.role in ['Admin', 'Staff'] and master.Status == 'Pending' %}
+          <td class="num" colspan="2">
+            <form action="/orders/{{ master.OrderID }}/details/{{ d.LineID }}/update" method="post" style="display:flex; gap:6px; justify-content:flex-end; align-items:center;">
+              <input type="number" name="quantity" value="{{ d.Quantity }}" min="1" class="form-control num" style="width:76px;" required>
+              <input type="number" name="discount" value="{{ d.Discount }}" min="0" max="1" step="0.01" class="form-control num" style="width:76px;" required>
+              <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
+            </form>
+          </td>
+          <td class="num"><strong>{{ d.ThanhTien | money }}</strong></td>
+          <td class="no-export">
+            <form action="/orders/{{ master.OrderID }}/details/{{ d.LineID }}/delete" method="post" onsubmit="return confirm('Xóa dòng sản phẩm này và hoàn lại tồn kho?');">
+              <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+            </form>
+          </td>
+          {% else %}
+          <td class="num">{{ d.Quantity }}</td>
+          <td class="num">{{ d.Discount | pct }}</td>
+          <td class="num"><strong>{{ d.ThanhTien | money }}</strong></td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if user.role in ['Admin', 'Staff'] and master.Status == 'Pending' %}
+  <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+  <h3 style="font-size:14px; margin:0 0 10px;">+ Thêm sản phẩm vào đơn Pending (<code>sp_ThemChiTietDonHang</code>)</h3>
+  <form action="/orders/{{ master.OrderID }}/details/add" method="post" class="form-grid" data-validate="true">
+    <div class="form-group" style="grid-column: span 2;">
+      <label>Chọn sản phẩm (FK Products) *</label>
+      <select name="product_id" class="form-control" required>
+        <option value="">-- Chọn sản phẩm còn hàng --</option>
+        {% for p in lookups.products %}
+          <option value="{{ p.ProductID }}" {% if p.UnitsInStock <= 0 %}disabled{% endif %}>
+            [{{ p.ProductID }}] {{ p.ProductName }} ({{ p.UnitPrice | money }} | Tồn: {{ p.UnitsInStock }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Số lượng *</label>
+      <input type="number" name="quantity" value="1" min="1" class="form-control" required>
+    </div>
+    <div class="form-group">
+      <label>Giảm giá (0–1)</label>
+      <input type="number" name="discount" value="0" min="0" max="1" step="0.01" class="form-control">
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-success">+ Thêm vào đơn</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

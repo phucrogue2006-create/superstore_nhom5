@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Khách hàng{% endblock %}
+{% block page_title %}Quản lý Khách hàng (CRUD bảng Customers — Mục 3.2){% endblock %}
+
+{% block content %}
+{% set cust_qs = "q=" ~ (filters.q | urlencode) ~ "&segment_id=" ~ (filters.segment_id or '') %}
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">{% if edit_item %}Sửa khách hàng: {{ edit_item.CustomerID }}{% else %}+ Thêm khách hàng mới{% endif %}</h2>
+      <div class="card-subtitle">Kiểm tra Email (UNIQUE), định dạng số điện thoại và phân khúc FK Segments ở cả Client &amp; Server</div>
+    </div>
+    {% if edit_item %}<a href="/customers" class="btn btn-secondary btn-sm">Hủy sửa</a>{% endif %}
+  </div>
+  <form action="{% if edit_item %}/customers/{{ edit_item.CustomerID }}/update{% else %}/customers/create{% endif %}" method="post" class="form-grid" data-validate="true">
+    <div class="form-group">
+      <label>Họ và tên *</label>
+      <input name="customer_name" class="form-control" required value="{{ edit_item.CustomerName if edit_item else '' }}" placeholder="Nguyễn Văn A">
+    </div>
+    <div class="form-group">
+      <label>Phân khúc (FK Segments) *</label>
+      <select name="segment_id" class="form-control" required>
+        <option value="">-- Chọn phân khúc --</option>
+        {% for sg in lookups.segments %}
+          <option value="{{ sg.SegmentID }}" {% if edit_item and edit_item.SegmentID == sg.SegmentID %}selected{% endif %}>{{ sg.SegmentName }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Email (UNIQUE) *</label>
+      <input type="email" name="email" class="form-control" required value="{{ edit_item.Email if edit_item else '' }}" placeholder="khach@example.com">
+    </div>
+    <div class="form-group">
+      <label>Số điện thoại</label>
+      <input name="phone" class="form-control" value="{{ edit_item.Phone if edit_item and edit_item.Phone else '' }}" placeholder="404-555-0199">
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary">{% if edit_item %}Lưu cập nhật{% else %}Thêm khách hàng{% endif %}</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Danh sách Khách hàng ({{ total }} khách hàng)</h2>
+      <div class="card-subtitle">Hỗ trợ xuất toàn bộ danh sách khách hàng ra CSV / Excel (.xlsx)</div>
+    </div>
+    <div class="export-bar">
+      <a href="/customers?{{ cust_qs }}&export=csv" class="btn btn-csv btn-sm">Xuất CSV ({{ total }} KH)</a>
+      <a href="/customers?{{ cust_qs }}&export=xlsx" class="btn btn-excel btn-sm">Xuất Excel .xlsx ({{ total }} KH)</a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="exportTableCSV('customers-table', 'Trang_KhachHang')">Bảng HTML → CSV</button>
+    </div>
+  </div>
+
+  <form method="get" action="/customers" class="form-grid" style="margin-bottom:14px;">
+    <div class="form-group">
+      <label>Tìm kiếm (Mã KH / Tên / Email)</label>
+      <input name="q" class="form-control" value="{{ filters.q }}" placeholder="vd: Emily, KH-...">
+    </div>
+    <div class="form-group">
+      <label>Phân khúc</label>
+      <select name="segment_id" class="form-control">
+        <option value="">-- Tất cả --</option>
+        {% for sg in lookups.segments %}
+          <option value="{{ sg.SegmentID }}" {% if filters.segment_id == sg.SegmentID %}selected{% endif %}>{{ sg.SegmentName }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="display:flex; flex-direction:row; gap:8px;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Lọc</button>
+      <a href="/customers" class="btn btn-secondary">Đặt lại</a>
+    </div>
+  </form>
+
+  <div class="table-wrap">
+    <table id="customers-table" class="data-table">
+      <thead>
+        <tr>
+          <th>Mã KH</th>
+          <th>Tên khách hàng</th>
+          <th>Phân khúc</th>
+          <th>Email</th>
+          <th>Điện thoại</th>
+          <th class="num">Số đơn</th>
+          <th class="num">Tổng chi tiêu</th>
+          <th class="no-export">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in customers %}
+        <tr>
+          <td><code>{{ c.CustomerID }}</code></td>
+          <td><strong>{{ c.CustomerName }}</strong></td>
+          <td>{{ c.SegmentName }}</td>
+          <td>{{ c.Email }}</td>
+          <td>{{ c.Phone or '-' }}</td>
+          <td class="num">{{ c.SoDon }}</td>
+          <td class="num"><strong>{{ c.TongChiTieu | money }}</strong></td>
+          <td class="no-export" style="white-space:nowrap;">
+            <a class="btn btn-secondary btn-sm" href="/customers?edit={{ c.CustomerID }}">Sửa</a>
+            <form action="/customers/{{ c.CustomerID }}/delete" method="post" style="display:inline;" onsubmit="return confirm('Xóa khách hàng {{ c.CustomerID }}?');">
+              <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center; color:var(--muted);">Không tìm thấy khách hàng nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    <span style="font-size:12.5px; color:var(--muted);">Trang {{ page }} / {{ total_pages }} ({{ total }} khách hàng)</span>
+    <div class="page-links">
+      {% if page > 1 %}
+        <a class="page-btn" href="/customers?{{ cust_qs }}&page={{ page - 1 }}">« Trước</a>
+      {% endif %}
+      {% for pg in range(1, total_pages + 1) %}
+        <a class="page-btn {% if pg == page %}active{% endif %}" href="/customers?{{ cust_qs }}&page={{ pg }}">{{ pg }}</a>
+      {% endfor %}
+      {% if page < total_pages %}
+        <a class="page-btn" href="/customers?{{ cust_qs }}&page={{ page + 1 }}">Sau »</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

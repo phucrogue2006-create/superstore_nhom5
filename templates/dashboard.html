@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Dashboard KPI{% endblock %}
+{% block page_title %}Tổng quan Kinh doanh &amp; Đồng bộ Đám mây{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Tổng đơn hàng hợp lệ</div>
+    <div class="kpi-value">{{ summary.kpi.TotalOrders }}</div>
+    <div class="kpi-sub">Đơn chờ xử lý (Pending): <strong style="color:var(--warning);">{{ summary.kpi.PendingOrders }}</strong></div>
+  </div>
+  <div class="kpi-card kpi-indigo">
+    <div class="kpi-label">Tổng doanh thu (USD)</div>
+    <div class="kpi-value" style="color:var(--primary);">{{ summary.kpi.TotalRevenue | money }}</div>
+    <div class="kpi-sub">Loại trừ đơn Cancelled (chuẩn KPI)</div>
+  </div>
+  <div class="kpi-card kpi-emerald">
+    <div class="kpi-label">Tổng lợi nhuận ròng</div>
+    <div class="kpi-value" style="color:var(--success);">{{ summary.kpi.TotalProfit | money }}</div>
+    <div class="kpi-sub">
+      Biên LN: <strong>{% if summary.kpi.TotalRevenue > 0 %}{{ ((summary.kpi.TotalProfit / summary.kpi.TotalRevenue) * 100) | round(1) }}%{% else %}0%{% endif %}</strong>
+    </div>
+  </div>
+  {% if user.role in ['Admin', 'Staff'] %}
+  <div class="kpi-card kpi-amber">
+    <div class="kpi-label">Kho hàng &amp; Khách hàng</div>
+    <div class="kpi-value">{{ summary.kpi.TotalProducts }} SP</div>
+    <div class="kpi-sub">
+      Hết hàng: <strong style="color:var(--danger);">{{ summary.kpi.OutOfStock }}</strong> |
+      Sắp hết: <strong style="color:var(--warning);">{{ summary.kpi.LowStock }}</strong> |
+      KH: <strong>{{ summary.kpi.TotalCustomers }}</strong>
+    </div>
+  </div>
+  {% else %}
+  <div class="kpi-card kpi-amber">
+    <div class="kpi-label">Mã Khách hàng (3NF)</div>
+    <div class="kpi-value" style="font-size:20px;">{{ user.customer_id }}</div>
+    <div class="kpi-sub"><a href="/orders/new" class="btn btn-primary btn-sm" style="margin-top:4px;">+ Đặt đơn hàng mới</a></div>
+  </div>
+  {% endif %}
+</div>
+
+{% if user.role in ['Admin', 'Staff'] %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Xu hướng Doanh thu &amp; Lợi nhuận theo tháng</h2>
+        <div class="card-subtitle">Nguồn dữ liệu: <code>vw_DoanhThuTheoThang</code> (24 tháng gần nhất)</div>
+      </div>
+      <a href="/reports?kieu_ky=MONTH" class="btn btn-secondary btn-sm">Chi tiết &amp; Xuất file</a>
+    </div>
+    <div class="chart-box"><canvas id="dash-monthly-chart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Cơ cấu Doanh thu theo Danh mục</h2>
+        <div class="card-subtitle">Nguồn dữ liệu: <code>vw_DoanhThuTheoDanhMuc</code></div>
+      </div>
+      <a href="/queries?id=Q7" class="btn btn-secondary btn-sm">Mở 12 Truy vấn SQL</a>
+    </div>
+    <div class="chart-box"><canvas id="dash-cat-chart"></canvas></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Đơn hàng cập nhật gần nhất</h2>
+      <div class="card-subtitle">Dữ liệu đồng bộ trực tiếp giữa các thiết bị truy cập trên đám mây</div>
+    </div>
+    <div class="export-bar">
+      <button type="button" class="btn btn-csv btn-sm" onclick="exportTableCSV('dash-orders-table', 'DonHang_GanNhat')">Xuất CSV (HTML)</button>
+      <button type="button" class="btn btn-excel btn-sm" onclick="exportTableExcel('dash-orders-table', 'DonHang_GanNhat', 'Đơn hàng gần nhất')">Xuất Excel (HTML)</button>
+      <a href="/orders?export=xlsx" class="btn btn-success btn-sm">Tải toàn bộ (.xlsx)</a>
+      <a href="/orders" class="btn btn-secondary btn-sm">Xem tất cả</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="dash-orders-table" class="data-table">
+      <thead>
+        <tr>
+          <th>Mã đơn</th>
+          <th>Ngày đặt</th>
+          <th>Khách hàng</th>
+          <th>Địa điểm giao (3NF)</th>
+          <th>Vận chuyển</th>
+          <th>Trạng thái</th>
+          <th class="num">Số dòng</th>
+          <th class="num">Tổng tiền</th>
+          <th class="no-export">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in summary.recent_orders %}
+        <tr>
+          <td><strong><a href="/orders/{{ o.OrderID }}">{{ o.OrderID }}</a></strong></td>
+          <td>{{ o.OrderDate }}</td>
+          <td>{{ o.CustomerName }}</td>
+          <td>{{ o.CityName }}, {{ o.StateName }} ({{ o.RegionName }})</td>
+          <td>{{ o.ShipModeName }}</td>
+          <td><span class="badge badge-{{ o.Status }}">{{ o.Status }}</span></td>
+          <td class="num">{{ o.SoDong }}</td>
+          <td class="num"><strong>{{ o.TongTien | money }}</strong></td>
+          <td class="no-export" style="white-space:nowrap;">
+            <a class="btn btn-secondary btn-sm" href="/orders/{{ o.OrderID }}">Chi tiết</a>
+            <a class="btn btn-secondary btn-sm" href="/orders/{{ o.OrderID }}/invoice">In HĐ</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center; color:var(--muted);">Chưa có đơn hàng nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if user.role in ['Admin', 'Staff'] %}
+<script>
+  const monthly = {{ summary.monthly | tojson }};
+  const cats = {{ summary.by_category | tojson }};
+  function renderDashCharts() {
+    SuperstoreCharts.drawBarLineChart(
+      "dash-monthly-chart",
+      monthly.map(r => `${r.Nam}-${String(r.Thang).padStart(2, "0")}`),
+      monthly.map(r => r.TongDoanhThu),
+      monthly.map(r => r.TongLoiNhuan),
+      "Doanh thu ($)",
+      "Lợi nhuận ($)"
+    );
+    SuperstoreCharts.drawDoughnutChart(
+      "dash-cat-chart",
+      cats.map(c => c.CategoryName),
+      cats.map(c => c.TongDoanhThu)
+    );
+  }
+  window.addEventListener("load", renderDashCharts);
+  window.addEventListener("resize", renderDashCharts);
+</script>
+{% endif %}
+{% endblock %}

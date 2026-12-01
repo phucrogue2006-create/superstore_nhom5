@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Quản lý Đơn hàng{% endblock %}
+{% block page_title %}{% if user.role == 'Customer' %}Đơn hàng của tôi{% else %}Tìm kiếm, Lọc &amp; Xuất Đơn hàng (3.3){% endif %}{% endblock %}
+
+{% block content %}
+{% set filter_qs = "q=" ~ (filters.q | urlencode) ~ "&status=" ~ filters.status ~ "&region_id=" ~ (filters.region_id or '') ~ "&category_id=" ~ (filters.category_id or '') ~ "&tu_ngay=" ~ filters.tu_ngay ~ "&den_ngay=" ~ filters.den_ngay ~ "&sort_by=" ~ filters.sort_by ~ "&sort_dir=" ~ filters.sort_dir %}
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Bộ lọc đa tiêu chí &amp; Sắp xếp (<code>sp_TimKiemDonHang</code>)</h2>
+      <div class="card-subtitle">Hỗ trợ lọc từ khóa, trạng thái, khu vực, danh mục, khoảng ngày (có kiểm tra Từ ngày &lt;= Đến ngày)</div>
+    </div>
+    <a href="/orders/new" class="btn btn-primary btn-sm">+ Tạo đơn Master–Detail</a>
+  </div>
+  <form method="get" action="/orders" class="form-grid">
+    <div class="form-group">
+      <label>Từ khóa (Mã đơn / Khách hàng)</label>
+      <input name="q" class="form-control" value="{{ filters.q }}" placeholder="vd: CA-2026, WEB-, Emily">
+    </div>
+    <div class="form-group">
+      <label>Trạng thái đơn</label>
+      <select name="status" class="form-control">
+        <option value="">-- Tất cả --</option>
+        {% for st in ['Pending', 'Shipped', 'Delivered', 'Cancelled'] %}
+          <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Khu vực (Region)</label>
+      <select name="region_id" class="form-control">
+        <option value="">-- Tất cả --</option>
+        {% for r in lookups.regions %}
+          <option value="{{ r.RegionID }}" {% if filters.region_id == r.RegionID %}selected{% endif %}>{{ r.RegionName }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Chứa sản phẩm thuộc Danh mục</label>
+      <select name="category_id" class="form-control">
+        <option value="">-- Tất cả --</option>
+        {% for c in lookups.categories %}
+          <option value="{{ c.CategoryID }}" {% if filters.category_id == c.CategoryID %}selected{% endif %}>{{ c.CategoryName }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Từ ngày đặt</label>
+      <input type="date" name="tu_ngay" class="form-control" value="{{ filters.tu_ngay }}">
+    </div>
+    <div class="form-group">
+      <label>Đến ngày đặt</label>
+      <input type="date" name="den_ngay" class="form-control" value="{{ filters.den_ngay }}">
+    </div>
+    <div class="form-group">
+      <label>Sắp xếp theo</label>
+      <select name="sort_by" class="form-control">
+        <option value="OrderDate" {% if filters.sort_by == 'OrderDate' %}selected{% endif %}>Ngày đặt hàng</option>
+        <option value="TongTien" {% if filters.sort_by == 'TongTien' %}selected{% endif %}>Tổng tiền đơn</option>
+        <option value="CustomerName" {% if filters.sort_by == 'CustomerName' %}selected{% endif %}>Tên khách hàng</option>
+        <option value="OrderID" {% if filters.sort_by == 'OrderID' %}selected{% endif %}>Mã đơn hàng</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Thứ tự</label>
+      <select name="sort_dir" class="form-control">
+        <option value="DESC" {% if filters.sort_dir == 'DESC' %}selected{% endif %}>Giảm dần (DESC)</option>
+        <option value="ASC" {% if filters.sort_dir == 'ASC' %}selected{% endif %}>Tăng dần (ASC)</option>
+      </select>
+    </div>
+    <div class="form-group" style="display:flex; flex-direction:row; gap:8px;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Lọc kết quả</button>
+      <a href="/orders" class="btn btn-secondary">Đặt lại</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Danh sách Đơn hàng ({{ total }} đơn phù hợp — Trang {{ page }}/{{ total_pages }})</h2>
+      <div class="card-subtitle">Xuất toàn bộ {{ total }} đơn theo bộ lọc hiện tại hoặc xuất nhanh trang hiện tại</div>
+    </div>
+    <div class="export-bar">
+      <a href="/orders?{{ filter_qs }}&export=csv" class="btn btn-csv btn-sm">Xuất CSV ({{ total }} đơn)</a>
+      <a href="/orders?{{ filter_qs }}&export=xlsx" class="btn btn-excel btn-sm">Xuất Excel .xlsx ({{ total }} đơn)</a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="exportTableCSV('orders-table', 'Trang_DonHang')">Bảng HTML → CSV</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="orders-table" class="data-table">
+      <thead>
+        <tr>
+          <th>Mã đơn</th>
+          <th>Ngày đặt</th>
+          <th>Ngày giao</th>
+          <th>Khách hàng</th>
+          <th>Địa chỉ giao (3NF)</th>
+          <th>Vận chuyển</th>
+          <th>Trạng thái</th>
+          <th class="num">Số dòng</th>
+          <th class="num">Tổng tiền</th>
+          <th class="no-export">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td><strong><a href="/orders/{{ o.OrderID }}">{{ o.OrderID }}</a></strong></td>
+          <td>{{ o.OrderDate }}</td>
+          <td>{{ o.ShipDate or '-' }}</td>
+          <td>
+            <div style="font-weight:600;">{{ o.CustomerName }}</div>
+            <div style="font-size:11px; color:var(--muted);">{{ o.CustomerID }}</div>
+          </td>
+          <td>{{ o.CityName }}, {{ o.StateName }} ({{ o.PostalCode }} — {{ o.RegionName }})</td>
+          <td>{{ o.ShipModeName }}</td>
+          <td><span class="badge badge-{{ o.Status }}">{{ o.Status }}</span></td>
+          <td class="num">{{ o.SoDong }}</td>
+          <td class="num"><strong>{{ o.TongTien | money }}</strong></td>
+          <td class="no-export" style="white-space:nowrap;">
+            <a class="btn btn-secondary btn-sm" href="/orders/{{ o.OrderID }}">Chi tiết</a>
+            <a class="btn btn-secondary btn-sm" href="/orders/{{ o.OrderID }}/invoice">In HĐ</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" style="text-align:center; color:var(--muted); padding:24px;">Không tìm thấy đơn hàng nào khớp tiêu chí lọc.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    <span style="font-size:12.5px; color:var(--muted);">Hiển thị trang {{ page }} / {{ total_pages }} (Tổng {{ total }} đơn)</span>
+    <div class="page-links">
+      {% if page > 1 %}
+        <a class="page-btn" href="/orders?{{ filter_qs }}&page={{ page - 1 }}">« Trước</a>
+      {% endif %}
+      {% for p in range(1, total_pages + 1) %}
+        {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+          <a class="page-btn {% if p == page %}active{% endif %}" href="/orders?{{ filter_qs }}&page={{ p }}">{{ p }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if page < total_pages %}
+        <a class="page-btn" href="/orders?{{ filter_qs }}&page={{ page + 1 }}">Sau »</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

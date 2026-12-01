@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Đặt hàng Master–Detail{% endblock %}
+{% block page_title %}Tạo Đơn hàng mới (Master–Detail Form — Mục 3.2){% endblock %}
+
+{% block content %}
+<form id="order-create-form" action="/orders/new" method="post" data-validate="true">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">1. Thông tin chung đơn hàng (Master — bảng <code>Orders</code>)</h2>
+        <div class="card-subtitle">Các trường khóa ngoại sử dụng Dropdown chuẩn 3NF: <code>Customers</code>, <code>ShipModes</code>, <code>PostalCodes</code></div>
+      </div>
+      <a href="/orders" class="btn btn-secondary btn-sm">Quay lại danh sách</a>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Khách hàng (FK Customers) *</label>
+        {% if user.role == 'Customer' %}
+          <input class="form-control" value="{{ user.display_name }} ({{ user.customer_id }})" disabled>
+          <input type="hidden" name="customer_id" value="{{ user.customer_id }}">
+        {% else %}
+          <select name="customer_id" class="form-control" required>
+            <option value="">-- Chọn khách hàng --</option>
+            {% for c in lookups.customers %}
+              <option value="{{ c.CustomerID }}">{{ c.CustomerName }} ({{ c.CustomerID }})</option>
+            {% endfor %}
+          </select>
+        {% endif %}
+      </div>
+
+      <div class="form-group">
+        <label>Phương thức vận chuyển (FK ShipModes) *</label>
+        <select name="ship_mode_id" class="form-control" required>
+          {% for sm in lookups.ship_modes %}
+            <option value="{{ sm.ShipModeID }}" {% if sm.ShipModeID == 4 %}selected{% endif %}>{{ sm.ShipModeName }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Địa điểm nhận hàng / Mã bưu chính (FK PostalCodes → Cities → States → Regions) *</label>
+        <select name="postal_code" class="form-control" required>
+          <option value="">-- Chọn Mã bưu chính (Thành phố, Bang) --</option>
+          {% for pc in lookups.postal_codes %}
+            <option value="{{ pc.PostalCode }}">{{ pc.PostalCode }} — {{ pc.CityName }}, {{ pc.StateName }} ({{ pc.RegionName }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">2. Chi tiết sản phẩm đặt mua (Detail — bảng <code>OrderDetails</code>)</h2>
+        <div class="card-subtitle">Chống trùng mã SP trong cùng đơn, khóa sản phẩm hết hàng và kiểm tra tồn kho trực tiếp</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input id="product-quick-filter" class="form-control" style="width:240px;" placeholder="Tìm nhanh trong 1.072 SP...">
+        <button type="button" id="add-line-btn" class="btn btn-secondary btn-sm">+ Thêm dòng sản phẩm</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="min-width:340px;">Sản phẩm (FK Products) *</th>
+            <th class="num">Tồn kho</th>
+            <th class="num">Đơn giá</th>
+            <th class="num" style="width:110px;">Số lượng *</th>
+            {% if user.role in ['Admin', 'Staff'] %}
+            <th class="num" style="width:110px;">Giảm giá (0–1)</th>
+            {% endif %}
+            <th class="num">Thành tiền</th>
+            <th style="width:80px;">Xóa</th>
+          </tr>
+        </thead>
+        <tbody id="order-lines-body"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="{% if user.role in ['Admin', 'Staff'] %}5{% else %}4{% endif %}" class="num" style="font-weight:700; font-size:15px;">Tạm tính tổng đơn hàng:</td>
+            <td id="grand-total" class="num" style="font-weight:800; font-size:17px; color:var(--primary);">$0.00</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <div style="margin-top:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <span style="font-size:12.5px; color:var(--muted);">
+        Khi xác nhận, <code>sp_TaoDonHang</code> và Trigger <code>trg_TruTonKho_KhiDatHang</code> tự động trừ tồn kho trong 1 giao dịch (Transaction).
+      </span>
+      <button type="submit" class="btn btn-primary" style="padding:10px 20px;">Xác nhận Đặt hàng</button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.PRODUCTS_DATA = {{ lookups.products | tojson }};
+  window.CAN_DISCOUNT = {{ 'true' if user.role in ['Admin', 'Staff'] else 'false' }};
+</script>
+{% endblock %}

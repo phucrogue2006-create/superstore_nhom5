@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Hóa đơn {{ master.OrderID }}{% endblock %}
+{% block page_title %}Báo cáo Chi tiết Master–Detail: Hóa đơn {{ master.OrderID }}{% endblock %}
+
+{% block content %}
+<div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+  <a href="/orders/{{ master.OrderID }}" class="btn btn-secondary btn-sm">&laquo; Quay lại đơn hàng</a>
+  <div class="export-bar">
+    <a href="/orders/{{ master.OrderID }}/export?fmt=csv" class="btn btn-csv btn-sm">Xuất CSV Hóa đơn</a>
+    <a href="/orders/{{ master.OrderID }}/export?fmt=xlsx" class="btn btn-excel btn-sm">Xuất Excel Hóa đơn (.xlsx)</a>
+    <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">In Hóa đơn / Lưu PDF</button>
+  </div>
+</div>
+
+<div class="card" style="max-width:920px; margin:0 auto; padding:28px;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:16px; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h2 style="margin:0; font-size:22px;">SUPERSTORE NHÓM 5</h2>
+      <div style="color:var(--muted); font-size:12.5px;">Hệ thống Quản lý Bán hàng Chuẩn 3NF — Báo cáo <code>sp_InHoaDon</code></div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:18px; font-weight:800;">HÓA ĐƠN BÁN HÀNG</div>
+      <div>Mã đơn: <strong>{{ master.OrderID }}</strong></div>
+      <div>Trạng thái: <span class="badge badge-{{ master.Status }}">{{ master.Status }}</span></div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div>
+      <div style="font-weight:700; text-transform:uppercase; font-size:11.5px; color:var(--muted); margin-bottom:4px;">Khách hàng</div>
+      <div><strong>{{ master.CustomerName }}</strong> ({{ master.CustomerID }})</div>
+      <div>Email: {{ master.Email }}</div>
+      <div>Điện thoại: {{ master.Phone or 'N/A' }}</div>
+    </div>
+    <div>
+      <div style="font-weight:700; text-transform:uppercase; font-size:11.5px; color:var(--muted); margin-bottom:4px;">Thông tin giao hàng (3NF)</div>
+      <div>Địa chỉ: {{ master.CityName }}, {{ master.StateName }} {{ master.PostalCode }} ({{ master.RegionName }})</div>
+      <div>Ngày đặt: {{ master.OrderDate }} | Ngày giao: {{ master.ShipDate or 'Chưa giao' }}</div>
+      <div>Vận chuyển: {{ master.ShipModeName }}</div>
+    </div>
+  </div>
+
+  <table id="invoice-items-table" class="data-table">
+    <thead>
+      <tr>
+        <th>STT</th>
+        <th>Mã SP</th>
+        <th>Tên sản phẩm</th>
+        <th class="num">SL</th>
+        <th class="num">Đơn giá</th>
+        <th class="num">Giảm giá</th>
+        <th class="num">Thành tiền</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in details %}
+      <tr>
+        <td>{{ d.STT }}</td>
+        <td>{{ d.ProductID }}</td>
+        <td>{{ d.ProductName }}</td>
+        <td class="num">{{ d.Quantity }}</td>
+        <td class="num">{{ d.UnitPrice | money }}</td>
+        <td class="num">{{ d.Discount | pct }}</td>
+        <td class="num"><strong>{{ d.ThanhTien | money }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6" class="num" style="font-size:15px; font-weight:700; padding-top:14px;">TỔNG CỘNG THANH TOÁN ({{ master.SoDong }} mặt hàng):</td>
+        <td class="num" style="font-size:18px; font-weight:800; color:var(--primary); padding-top:14px;">{{ master.TongTien | money }}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endblock %}

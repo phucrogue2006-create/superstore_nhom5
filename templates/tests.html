@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Kiểm thử Tự động (06_kiem_thu.sql){% endblock %}
+{% block page_title %}Bộ Kiểm thử Tự động Trigger, Ràng buộc &amp; Nhất quán KPI (06_kiem_thu.sql){% endblock %}
+
+{% block content %}
+<div class="grid-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Tổng số Ca kiểm thử</div>
+    <div class="kpi-value">{{ suite.total }}</div>
+    <div class="kpi-sub">Chạy cô lập bằng SAVEPOINT / ROLLBACK</div>
+  </div>
+  <div class="kpi-card kpi-emerald">
+    <div class="kpi-label">Số ca ĐẠT (PASS)</div>
+    <div class="kpi-value" style="color:var(--success);">{{ suite.passed }}</div>
+    <div class="kpi-sub">Tỷ lệ đạt: <strong>{{ ((suite.passed / suite.total) * 100) | round(1) if suite.total else 0 }}%</strong></div>
+  </div>
+  <div class="kpi-card {% if suite.failed > 0 %}kpi-amber{% else %}kpi-emerald{% endif %}">
+    <div class="kpi-label">Số ca LỖI (FAIL)</div>
+    <div class="kpi-value" style="color:{% if suite.failed > 0 %}var(--danger){% else %}var(--success){% endif %};">{{ suite.failed }}</div>
+    <div class="kpi-sub">Dữ liệu gốc được bảo toàn 100%</div>
+  </div>
+  <div class="kpi-card kpi-indigo">
+    <div class="kpi-label">Thời gian thực thi</div>
+    <div class="kpi-value">{{ suite.elapsed_ms }} ms</div>
+    <div class="kpi-sub"><a href="/tests" class="btn btn-primary btn-sm" style="margin-top:4px;">↻ Chạy lại bộ test</a></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Bảng Kết quả Kiểm thử Tự động (Đối chiếu <code>sql/06_kiem_thu.sql</code>)</h2>
+      <div class="card-subtitle">Kiểm chứng toàn bộ 4 Triggers, ràng buộc CHECK/UNIQUE, phân quyền hóa đơn và tính nhất quán doanh thu</div>
+    </div>
+    <div class="export-bar">
+      <a href="/tests?export=csv" class="btn btn-csv btn-sm">Xuất CSV Kết quả</a>
+      <a href="/tests?export=xlsx" class="btn btn-excel btn-sm">Xuất Excel (.xlsx)</a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="exportTableExcel('tests-table', 'KetQua_KiemThu_HTML', 'Kết quả Kiểm thử 06_kiem_thu.sql')">Bảng HTML → Excel</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="tests-table" class="data-table">
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Mã Test</th>
+          <th>Kết quả</th>
+          <th>Nội dung kiểm thử</th>
+          <th>Mong đợi</th>
+          <th>Thực tế</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in suite.rows %}
+        <tr>
+          <td>{{ r.stt }}</td>
+          <td><strong><code>{{ r.code }}</code></strong></td>
+          <td>
+            {% if r.passed %}
+              <span class="badge badge-pass">PASS</span>
+            {% else %}
+              <span class="badge badge-fail">FAIL</span>
+            {% endif %}
+          </td>
+          <td>{{ r.title }}</td>
+          <td><code>{{ r.expected }}</code></td>
+          <td><code>{{ r.actual }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Mã nguồn T-SQL gốc: <code>sql/06_kiem_thu.sql</code></h2>
+      <div class="card-subtitle">Dùng để chạy trực tiếp trong SQL Server Management Studio (SSMS)</div>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="copyText('test-sql-code', this)">Sao chép T-SQL</button>
+  </div>
+  <pre id="test-sql-code" class="sql-box" style="max-height:420px; overflow-y:auto;">{{ test_sql }}</pre>
+</div>
+{% endblock %}

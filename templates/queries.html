@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}12 Truy vấn SQL (3.3){% endblock %}
+{% block page_title %}Thư viện 12 Truy vấn SQL &amp; Xuất dữ liệu (04_queries.sql){% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns: minmax(290px, 340px) 1fr; gap:18px; align-items:start;">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Danh sách 12 truy vấn (Mục 3.3)</h2>
+    </div>
+    <div class="query-list">
+      {% for item in catalog %}
+      <a href="/queries?id={{ item.id }}" class="query-item {% if item.id == selected_id %}active{% endif %}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <strong style="font-size:13px;">{{ item.id }}. {{ item.title }}</strong>
+        </div>
+        <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:4px;">
+          {% for tag in item.techniques %}
+          <span class="badge badge-tech">{{ tag }}</span>
+          {% endfor %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div style="min-width:0;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{{ result.query.id }} — {{ result.query.title }}</h2>
+          <div class="card-subtitle">{{ result.query.description }}</div>
+        </div>
+        <div class="export-bar">
+          <a href="/queries?id={{ selected_id }}&export=csv" class="btn btn-csv btn-sm">Xuất CSV ({{ selected_id }})</a>
+          <a href="/queries?id={{ selected_id }}&export=xlsx" class="btn btn-excel btn-sm">Xuất Excel .xlsx ({{ selected_id }})</a>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportTableExcel('query-res-table', '{{ selected_id }}_HTML', '{{ result.query.id }} - {{ result.query.title }}')">Bảng HTML → Excel</button>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          {% for tag in result.query.techniques %}
+          <span class="badge badge-tech">{{ tag }}</span>
+          {% endfor %}
+        </div>
+        <span style="font-size:12px; color:var(--muted);">
+          Số dòng: <strong>{{ result.rows | length }}</strong> | Thời gian thực thi: <strong>{{ result.elapsed_ms }} ms</strong>
+        </span>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:12.5px; color:#334155;">Mã nguồn T-SQL đối chiếu báo cáo (<code>sql/04_queries.sql</code>)</strong>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyText('tsql-code', this)">Sao chép T-SQL</button>
+        </div>
+        <pre id="tsql-code" class="sql-box">{{ result.query.tsql }}</pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Kết quả thực thi trực tiếp ({{ result.rows | length }} dòng)</h2>
+      </div>
+      {% if result.rows %}
+      <div class="table-wrap" style="max-height:540px; overflow-y:auto;">
+        <table id="query-res-table" class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              {% for col in result.columns %}
+              <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in result.rows %}
+            <tr>
+              <td style="color:var(--muted);">{{ loop.index }}</td>
+              {% for cell in row %}
+              <td>
+                {% if cell is none %}
+                  <span style="color:#94a3b8; font-style:italic;">NULL</span>
+                {% elif cell is number and cell is not boolean %}
+                  {% if cell is float %}
+                    {{ "{:,.2f}".format(cell) }}
+                  {% else %}
+                    {{ cell }}
+                  {% endif %}
+                {% else %}
+                  {{ cell }}
+                {% endif %}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p style="color:var(--muted);">Truy vấn không trả về dòng dữ liệu nào.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

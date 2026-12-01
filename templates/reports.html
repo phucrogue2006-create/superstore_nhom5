@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Báo cáo, Biểu đồ &amp; Xuất File (3.4){% endblock %}
+{% block page_title %}Báo cáo Thống kê, Biểu đồ &amp; Xuất CSV/Excel (Mục 3.4){% endblock %}
+
+{% block content %}
+{% set export_qs = "tu_ngay=" ~ filters.tu_ngay ~ "&den_ngay=" ~ filters.den_ngay ~ "&kieu_ky=" ~ filters.kieu_ky ~ "&category_id=" ~ (filters.category_id or '') ~ "&segment_id=" ~ (filters.segment_id or '') ~ "&top=" ~ filters.top ~ "&sap_xep_theo=" ~ filters.sap_xep_theo %}
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Tham số lọc báo cáo</h2>
+      <div class="card-subtitle">Áp dụng đồng thời cho biểu đồ, bảng tổng hợp và các nút xuất CSV / Excel (.xlsx)</div>
+    </div>
+    <div class="export-bar">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">In báo cáo / Lưu PDF</button>
+    </div>
+  </div>
+  <form method="get" action="/reports" class="form-grid">
+    <div class="form-group">
+      <label>Từ ngày</label>
+      <input type="date" name="tu_ngay" class="form-control" value="{{ filters.tu_ngay }}">
+    </div>
+    <div class="form-group">
+      <label>Đến ngày</label>
+      <input type="date" name="den_ngay" class="form-control" value="{{ filters.den_ngay }}">
+    </div>
+    <div class="form-group">
+      <label>Kiểu kỳ (<code>sp_BaoCaoDoanhThuTheoKy</code>)</label>
+      <select name="kieu_ky" class="form-control">
+        <option value="DAY" {% if filters.kieu_ky == 'DAY' %}selected{% endif %}>Theo Ngày (DAY)</option>
+        <option value="MONTH" {% if filters.kieu_ky == 'MONTH' %}selected{% endif %}>Theo Tháng (MONTH)</option>
+        <option value="QUARTER" {% if filters.kieu_ky == 'QUARTER' %}selected{% endif %}>Theo Quý (QUARTER)</option>
+        <option value="YEAR" {% if filters.kieu_ky == 'YEAR' %}selected{% endif %}>Theo Năm (YEAR)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Danh mục (Category)</label>
+      <select name="category_id" class="form-control">
+        <option value="">-- Tất cả --</option>
+        {% for c in lookups.categories %}
+        <option value="{{ c.CategoryID }}" {% if filters.category_id == c.CategoryID %}selected{% endif %}>{{ c.CategoryName }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Phân khúc (Segment)</label>
+      <select name="segment_id" class="form-control">
+        <option value="">-- Tất cả --</option>
+        {% for s in lookups.segments %}
+        <option value="{{ s.SegmentID }}" {% if filters.segment_id == s.SegmentID %}selected{% endif %}>{{ s.SegmentName }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Top N</label>
+      <select name="top" class="form-control">
+        {% for n in [5, 10, 15, 20] %}
+        <option value="{{ n }}" {% if filters.top == n %}selected{% endif %}>Top {{ n }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Xếp hạng SP theo</label>
+      <select name="sap_xep_theo" class="form-control">
+        <option value="DOANHTHU" {% if filters.sap_xep_theo == 'DOANHTHU' %}selected{% endif %}>Doanh thu</option>
+        <option value="SOLUONG" {% if filters.sap_xep_theo == 'SOLUONG' %}selected{% endif %}>Số lượng bán</option>
+        <option value="LOINHUAN" {% if filters.sap_xep_theo == 'LOINHUAN' %}selected{% endif %}>Lợi nhuận</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>&nbsp;</label>
+      <div style="display:flex; gap:8px;">
+        <button type="submit" class="btn btn-primary" style="flex:1;">Xem báo cáo</button>
+        <a href="/reports" class="btn btn-secondary">Đặt lại</a>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Biểu đồ Doanh thu &amp; Lợi nhuận theo kỳ ({{ filters.kieu_ky }})</h2>
+    </div>
+    <div class="chart-box"><canvas id="rep-period-chart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Tỷ trọng Doanh thu theo Khu vực (Regions)</h2>
+      <div class="export-bar">
+        <a href="/reports/export?kind=regions&fmt=csv&{{ export_qs }}" class="btn btn-csv btn-sm">CSV Khu vực</a>
+        <a href="/reports/export?kind=regions&fmt=xlsx&{{ export_qs }}" class="btn btn-excel btn-sm">Excel Khu vực</a>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="rep-region-chart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">1. Bảng Doanh thu &amp; Lợi nhuận theo Kỳ ({{ filters.kieu_ky }}) — <code>sp_BaoCaoDoanhThuTheoKy</code></h2>
+      <div class="card-subtitle">Hỗ trợ xuất file chuẩn Excel (.xlsx), CSV có BOM tiếng Việt và xuất trực tiếp từ bảng HTML</div>
+    </div>
+    <div class="export-bar">
+      <a href="/reports/export?kind=period&fmt=csv&{{ export_qs }}" class="btn btn-csv btn-sm">Xuất CSV</a>
+      <a href="/reports/export?kind=period&fmt=xlsx&{{ export_qs }}" class="btn btn-excel btn-sm">Xuất Excel (.xlsx)</a>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="exportTableExcel('rep-period-table', 'DoanhThuTheoKy_HTML', 'Doanh thu theo kỳ ({{ filters.kieu_ky }})')">Bảng HTML → Excel</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="rep-period-table" class="data-table">
+      <thead>
+        <tr>
+          <th>Kỳ báo cáo</th>
+          <th class="num">Số đơn hàng</th>
+          <th class="num">Tổng số lượng</th>
+          <th class="num">Tổng doanh thu</th>
+          <th class="num">Tổng lợi nhuận</th>
+          <th class="num">Biên lợi nhuận</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in period_rows %}
+        <tr>
+          <td><strong>{{ r.KyBaoCao }}</strong></td>
+          <td class="num">{{ r.SoDonHang }}</td>
+          <td class="num">{{ r.TongSoLuong }}</td>
+          <td class="num" style="font-weight:700; color:var(--primary);">{{ r.TongDoanhThu | money }}</td>
+          <td class="num" style="font-weight:700; color:var(--success);">{{ r.TongLoiNhuan | money }}</td>
+          <td class="num">
+            {% if r.TongDoanhThu > 0 %}{{ ((r.TongLoiNhuan / r.TongDoanhThu) * 100) | round(1) }}%{% else %}0%{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center; color:var(--muted);">Không có dữ liệu trong khoảng thời gian đã chọn.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">2. Top {{ filters.top }} Sản phẩm (<code>sp_BaoCaoTopSanPham</code>)</h2>
+      <div class="export-bar">
+        <a href="/reports/export?kind=top_products&fmt=csv&{{ export_qs }}" class="btn btn-csv btn-sm">CSV</a>
+        <a href="/reports/export?kind=top_products&fmt=xlsx&{{ export_qs }}" class="btn btn-excel btn-sm">Excel (.xlsx)</a>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="rep-top-prod-table" class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Sản phẩm</th>
+            <th>Danh mục</th>
+            <th class="num">SL</th>
+            <th class="num">Doanh thu</th>
+            <th class="num">Lợi nhuận</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in top_products %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              <div style="font-weight:600;">{{ p.ProductName }}</div>
+              <div style="font-size:11px; color:var(--muted);">{{ p.ProductID }}</div>
+            </td>
+            <td>{{ p.CategoryName }}</td>
+            <td class="num">{{ p.TongSoLuong }}</td>
+            <td class="num" style="font-weight:600;">{{ p.TongDoanhThu | money }}</td>
+            <td class="num" style="color:var(--success);">{{ p.TongLoiNhuan | money }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align:center; color:var(--muted);">Không có dữ liệu.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">3. Top {{ filters.top }} Khách hàng (<code>sp_BaoCaoTopKhachHang</code>)</h2>
+      <div class="export-bar">
+        <a href="/reports/export?kind=top_customers&fmt=csv&{{ export_qs }}" class="btn btn-csv btn-sm">CSV</a>
+        <a href="/reports/export?kind=top_customers&fmt=xlsx&{{ export_qs }}" class="btn btn-excel btn-sm">Excel (.xlsx)</a>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="rep-top-cust-table" class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Khách hàng</th>
+            <th>Phân khúc</th>
+            <th class="num">Số đơn</th>
+            <th class="num">Doanh thu</th>
+            <th class="num">Lợi nhuận</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in top_customers %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              <div style="font-weight:600;">{{ c.CustomerName }}</div>
+              <div style="font-size:11px; color:var(--muted);">{{ c.CustomerID }}</div>
+            </td>
+            <td>{{ c.SegmentName }}</td>
+            <td class="num">{{ c.SoDonHang }}</td>
+            <td class="num" style="font-weight:600;">{{ c.TongDoanhThu | money }}</td>
+            <td class="num" style="color:var(--success);">{{ c.TongLoiNhuan | money }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align:center; color:var(--muted);">Không có dữ liệu.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function renderRepCharts() {
+  const periodLabels = [{% for r in period_rows %}"{{ r.KyBaoCao }}"{% if not loop.last %},{% endif %}{% endfor %}];
+  const periodRev = [{% for r in period_rows %}{{ r.TongDoanhThu }}{% if not loop.last %},{% endif %}{% endfor %}];
+  const periodProf = [{% for r in period_rows %}{{ r.TongLoiNhuan }}{% if not loop.last %},{% endif %}{% endfor %}];
+  SuperstoreCharts.drawBarLineChart("rep-period-chart", periodLabels, periodRev, periodProf, "Doanh thu ($)", "Lợi nhuận ($)");
+
+  const regLabels = [{% for r in region_rows %}"{{ r.RegionName }}"{% if not loop.last %},{% endif %}{% endfor %}];
+  const regRev = [{% for r in region_rows %}{{ r.TongDoanhThu }}{% if not loop.last %},{% endif %}{% endfor %}];
+  SuperstoreCharts.drawDoughnutChart("rep-region-chart", regLabels, regRev);
+}
+window.addEventListener("load", renderRepCharts);
+window.addEventListener("resize", renderRepCharts);
+</script>
+{% endblock %}
